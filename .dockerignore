@@ -1,0 +1,6 @@
+.git
+**/.git
+.github
+.workbuddy
+*.tar
+*.tar.gz

@@ -1,0 +1,72 @@
+name: Build cu12 image
+
+# Manual only (Actions → "Build cu12 image" → Run workflow). The image clones StartLux-Prism itself during the build,
+# on a GPU-less runner, then is exported to tar.gz and uploaded as an artifact. Nothing is pushed, nothing is run.
+on:
+  workflow_dispatch:
+    inputs:
+      prism_ref:
+        description: "StartLux-Prism branch or tag"
+        required: true
+        default: main
+      image_tag:
+        description: "Image tag"
+        required: true
+        default: cu12
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TARBALL: startlux-prism-${{ inputs.image_tag }}.tar
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          swap-storage: true
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          tags: startlux-prism:${{ inputs.image_tag }}
+          build-args: |
+            PRISM_REF=${{ inputs.prism_ref }}
+          outputs: type=docker,dest=/tmp/${{ env.TARBALL }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=min
+          provenance: false
+
+      - name: Compress and checksum
+        run: |
+          set -eux
+          if command -v pigz > /dev/null; then comp=pigz; else comp=gzip; fi
+          "${comp}" -1 -c "/tmp/${TARBALL}" > "${TARBALL}.gz"
+          rm -f "/tmp/${TARBALL}"
+          sha256sum "${TARBALL}.gz" | tee SHA256SUMS
+          ls -lh "${TARBALL}.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: startlux-prism-${{ inputs.image_tag }}-${{ github.run_number }}
+          path: |
+            ${{ env.TARBALL }}.gz
+            SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+          overwrite: true
