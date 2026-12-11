@@ -2,5 +2,6 @@
 **/.git
 .github
 .workbuddy
+_src
 *.tar
 *.tar.gz

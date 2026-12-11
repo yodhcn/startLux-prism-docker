@@ -1,7 +1,7 @@
 name: Build cu12 image
 
-# Manual only (Actions → "Build cu12 image" → Run workflow). The image clones StartLux-Prism itself during the build,
-# on a GPU-less runner, then is exported to tar.gz and uploaded as an artifact. Nothing is pushed, nothing is run.
+# Manual only (Actions → "Build cu12 image" → Run workflow). Clones StartLux-Prism with git, copies it into the image,
+# builds on a GPU-less runner, exports it to tar.gz and uploads it as an artifact. Nothing is pushed, nothing is run.
 on:
   workflow_dispatch:
     inputs:
@@ -26,6 +26,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Clone StartLux-Prism
+        run: git clone --depth 1 --branch "${{ inputs.prism_ref }}" https://github.com/StartLuxLabs/StartLux-Prism.git StartLux-Prism-main
+
       - name: Free disk space
         uses: jlumbroso/free-disk-space@v1.3.1
         with:
@@ -44,8 +47,6 @@ jobs:
           context: .
           platforms: linux/amd64
           tags: startlux-prism:${{ inputs.image_tag }}
-          build-args: |
-            PRISM_REF=${{ inputs.prism_ref }}
           outputs: type=docker,dest=/tmp/${{ env.TARBALL }}
           cache-from: type=gha
           cache-to: type=gha,mode=min

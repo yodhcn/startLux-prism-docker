@@ -1,17 +1,16 @@
 # StartLux-Prism — Docker 镜像（tag: `cu12`）
 
-[StartLuxLabs/StartLux-Prism](https://github.com/StartLuxLabs/StartLux-Prism) 的 CUDA 12 镜像。源码在**构建时**由镜像内的
-git 克隆，然后 `pip install -r requirements-cu12.txt`；不含模型权重，运行时卷挂载。镜像不带入口脚本，默认命令是空转，
-服务怎么起由你在 `docker run` / `docker exec` 里决定。
+[StartLuxLabs/StartLux-Prism](https://github.com/StartLuxLabs/StartLux-Prism) 的 CUDA 12 镜像。源码由 GitHub Actions
+用 git 克隆到 `StartLux-Prism-main/` 后 `COPY` 进镜像（镜像内不需要 git），再 `pip install -r requirements-cu12.txt`；
+不含模型权重，运行时卷挂载。镜像不带入口脚本，默认命令是空转，服务怎么起由你在 `docker run` / `docker exec` 里决定。
 
 ## Dockerfile
 
 ```dockerfile
 FROM pytorch/pytorch:2.14.1-cuda12.6-cudnn9-devel
-ARG PRISM_REF=main
 WORKDIR /opt/StartLux-Prism
-RUN git clone --depth 1 --branch "${PRISM_REF}" https://github.com/StartLuxLabs/StartLux-Prism.git . \
- && pip install --no-cache-dir -r requirements-cu12.txt
+COPY StartLux-Prism-main/ ./
+RUN pip install --no-cache-dir -r requirements-cu12.txt
 ENV TORCH_EXTENSIONS_DIR=/cache/torch_extensions \
     TRITON_CACHE_DIR=/cache/triton \
     STARTLUX_PRISM_CACHE=/cache/startlux-prism
@@ -20,8 +19,8 @@ CMD ["tail", "-f", "/dev/null"]
 
 torch 2.14.1+cu126 与 Triton 3.8.0 由基镜像提供，`requirements-cu12.txt` 里的 torch 已满足，不会重复下载。
 
-选 `-devel` 而不是 `-runtime`，两个原因：上游内核是首次启动时现场编译的，需要 nvcc + g++；devel 变体自带整套 CUDA 12.6
-工具链、`build-essential` 和 `git`，镜像因此既能自己拉源码、也能直接跑（代价是体积比 runtime 大几 GB）。
+选 `-devel` 而不是 `-runtime`：上游内核是首次启动时现场编译的，需要 nvcc + g++；devel 变体自带整套 CUDA 12.6 工具链和
+`build-essential`，镜像因此能直接跑（代价是体积比 runtime 大几 GB）。
 
 ## 构建（GitHub Actions，仅手动）
 
@@ -32,17 +31,17 @@ Actions → **Build cu12 image** → Run workflow。
 | `prism_ref` | `main` | 上游分支或 tag             |
 | `image_tag` | `cu12` | 镜像 tag（同时用于产物名） |
 
-流程：checkout（只取本仓库的 Dockerfile）→ buildx 构建（`build-arg PRISM_REF` 交给镜像内的 `git clone`，
-`outputs: type=docker,dest=` 直接落 tar）→ gzip + sha256 → `actions/upload-artifact@v4`。全程无 GPU、不 push、不启动容器。
-产物保留 30 天。
+流程：checkout（只取本仓库的 Dockerfile）→ `git clone --depth 1 ... StartLux-Prism-main`（在 runner 上，不进镜像）→
+buildx 构建（`COPY StartLux-Prism-main/ ./`，`outputs: type=docker,dest=` 直接落 tar）→ gzip + sha256 →
+`actions/upload-artifact@v4`。全程无 GPU、不 push、不启动容器。产物保留 30 天。
 
 产物：`startlux-prism-cu12-<run_number>`（zip，内含 `startlux-prism-cu12.tar.gz` + `SHA256SUMS`）。
 
-本地等价构建（克隆发生在构建过程里，不需要先 checkout 源码）：
+本地等价构建（先克隆，构建上下文需要这个目录）：
 
 ```bash
+git clone --depth 1 https://github.com/StartLuxLabs/StartLux-Prism.git StartLux-Prism-main
 docker build -t startlux-prism:cu12 .
-docker build --build-arg PRISM_REF=v1.2.3 -t startlux-prism:cu12 .   # 指定分支/标签
 ```
 
 ## 运行

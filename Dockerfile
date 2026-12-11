@@ -2,19 +2,16 @@
 #
 # StartLux-Prism — CUDA 12 image (tag: cu12). Weights are not part of the image: mount the model at run time.
 #
-# The sources are cloned during the build (the devel base image ships git):
-#   docker build -t startlux-prism:cu12 .
+# The sources are cloned by the workflow (git clone → ./StartLux-Prism-main) and copied in; the image itself needs no git:
+#   git clone --depth 1 https://github.com/StartLuxLabs/StartLux-Prism.git StartLux-Prism-main && docker build -t startlux-prism:cu12 .
 
 ARG BASE_IMAGE=pytorch/pytorch:2.14.1-cuda12.6-cudnn9-devel
 FROM ${BASE_IMAGE}
 
-ARG PRISM_REPO=https://github.com/StartLuxLabs/StartLux-Prism.git
-ARG PRISM_REF=main
-
 WORKDIR /opt/StartLux-Prism
 
-RUN git clone --depth 1 --branch "${PRISM_REF}" "${PRISM_REPO}" . \
- && pip install --no-cache-dir -r requirements-cu12.txt
+COPY StartLux-Prism-main/ ./
+RUN pip install --no-cache-dir -r requirements-cu12.txt
 
 ENV TORCH_EXTENSIONS_DIR=/cache/torch_extensions \
     TRITON_CACHE_DIR=/cache/triton \
