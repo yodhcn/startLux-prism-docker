@@ -11,11 +11,15 @@ FROM ${BASE_IMAGE}
 WORKDIR /opt/StartLux-Prism
 
 COPY StartLux-Prism-main/ ./
-RUN pip install --no-cache-dir -r requirements-cu12.txt
 
-ENV TORCH_EXTENSIONS_DIR=/cache/torch_extensions \
+# PIP_BREAK_SYSTEM_PACKAGES lifts PEP 668 (the base image's Python is EXTERNALLY-MANAGED, so pip would refuse to install);
+# it stays in the image, so a later `pip install` inside the container works too.
+ENV PIP_BREAK_SYSTEM_PACKAGES=1 \
+    TORCH_EXTENSIONS_DIR=/cache/torch_extensions \
     TRITON_CACHE_DIR=/cache/triton \
     STARTLUX_PRISM_CACHE=/cache/startlux-prism
+
+RUN pip install --no-cache-dir -r requirements-cu12.txt
 
 EXPOSE 8092
 

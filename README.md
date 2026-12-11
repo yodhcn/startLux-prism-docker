@@ -10,14 +10,19 @@
 FROM pytorch/pytorch:2.14.1-cuda12.6-cudnn9-devel
 WORKDIR /opt/StartLux-Prism
 COPY StartLux-Prism-main/ ./
-RUN pip install --no-cache-dir -r requirements-cu12.txt
-ENV TORCH_EXTENSIONS_DIR=/cache/torch_extensions \
+ENV PIP_BREAK_SYSTEM_PACKAGES=1 \
+    TORCH_EXTENSIONS_DIR=/cache/torch_extensions \
     TRITON_CACHE_DIR=/cache/triton \
     STARTLUX_PRISM_CACHE=/cache/startlux-prism
+RUN pip install --no-cache-dir -r requirements-cu12.txt
 CMD ["tail", "-f", "/dev/null"]
 ```
 
 torch 2.14.1+cu126 与 Triton 3.8.0 由基镜像提供，`requirements-cu12.txt` 里的 torch 已满足，不会重复下载。
+
+`PIP_BREAK_SYSTEM_PACKAGES=1` 是绕 PEP 668：基镜像的 Python 带 `EXTERNALLY-MANAGED` 标记（Ubuntu 24.04 / Python 3.12
+起默认），不设的话 `pip install` 直接报 `error: externally-managed-environment`。容器里没有系统环境可破坏，而且这个变量
+在镜像里常驻，你后续 `docker exec` 进去再 `pip install` 也不用再处理。
 
 选 `-devel` 而不是 `-runtime`：上游内核是首次启动时现场编译的，需要 nvcc + g++；devel 变体自带整套 CUDA 12.6 工具链和
 `build-essential`，镜像因此能直接跑（代价是体积比 runtime 大几 GB）。
